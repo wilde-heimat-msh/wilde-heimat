@@ -14,9 +14,23 @@ export const URKUNDE_PREVIEW_SCALE = URKUNDE_PREVIEW_WIDTH_PX / URKUNDE_A4_WIDTH
 
 export const URKUNDE_PREVIEW_HEIGHT_PX = URKUNDE_PREVIEW_WIDTH_PX * (297 / 210);
 
+/** ß und Umlaute, damit Dateinamen überall durchgehen. „Reißner“ wird „Reissner“. */
+export function asciiDateiname(value: string): string {
+  return value
+    .trim()
+    .replace(/ß/g, "ss")
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/Ä/g, "Ae")
+    .replace(/Ö/g, "Oe")
+    .replace(/Ü/g, "Ue")
+    .replace(/\s+/g, "-")
+    .replace(/[^\w.-]/g, "");
+}
+
 export function urkundePdfFilename(pate: string, urkundenNr: string): string {
-  const safeName =
-    pate.trim().replace(/\s+/g, "-").replace(/[^\w\-äöüÄÖÜß]/g, "") || "Patenschaft";
-  const safeNr = urkundenNr.replace(/[^\w\-]/g, "");
+  const safeName = asciiDateiname(pate) || "Patenschaft";
+  const safeNr = asciiDateiname(urkundenNr);
   return `Patenschaftsurkunde-${safeName}-${safeNr}.pdf`;
 }

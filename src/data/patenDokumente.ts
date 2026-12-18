@@ -64,7 +64,26 @@ export function patenDokumentFilename(
   urkundenNr?: string
 ): string {
   const safeName =
-    pateName.trim().replace(/\s+/g, "-").replace(/[^\w\-äöüÄÖÜß]/g, "") || "Pate";
-  const safeNr = urkundenNr?.replace(/[^\w\-]/g, "") ?? "";
+    pateName
+      .trim()
+      .replace(/ß/g, "ss")
+      .replace(/ä/g, "ae")
+      .replace(/ö/g, "oe")
+      .replace(/ü/g, "ue")
+      .replace(/Ä/g, "Ae")
+      .replace(/Ö/g, "Oe")
+      .replace(/Ü/g, "Ue")
+      .replace(/\s+/g, "-")
+      .replace(/[^\w.-]/g, "") || "Pate";
+  const safeNr =
+    urkundenNr
+      ?.replace(/ß/g, "ss")
+      .replace(/ä/g, "ae")
+      .replace(/ö/g, "oe")
+      .replace(/ü/g, "ue")
+      .replace(/Ä/g, "Ae")
+      .replace(/Ö/g, "Oe")
+      .replace(/Ü/g, "Ue")
+      .replace(/[^\w.-]/g, "") ?? "";
   return safeNr ? `${prefix}-${safeName}-${safeNr}.pdf` : `${prefix}-${safeName}.pdf`;
 }

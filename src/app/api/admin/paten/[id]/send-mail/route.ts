@@ -12,6 +12,7 @@ import { isFormMailConfigured, sendPatenMail, type FormAttachment } from "@/lib/
 import { getPatenById } from "@/lib/patenschaftStore";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { apiErrorResponse } from "@/lib/apiError";
+import { asciiDateiname } from "@/lib/urkundeScale";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -22,6 +23,12 @@ const MAX_INLINE_TOTAL_BYTES = 4 * 1024 * 1024;
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function mailPdfFilename(filename: string): string {
+  const safe = asciiDateiname(filename);
+  if (!safe) return "anhang.pdf";
+  return safe.toLowerCase().endsWith(".pdf") ? safe : `${safe}.pdf`;
 }
 
 export async function POST(request: Request, context: RouteContext) {
@@ -118,7 +125,7 @@ export async function POST(request: Request, context: RouteContext) {
       totalBytes += downloaded.buffer.length;
       tempStoragePaths.push(storagePath);
       attachments.push({
-        filename,
+        filename: mailPdfFilename(filename),
         content: downloaded.buffer,
         contentType: "application/pdf",
       });
@@ -146,7 +153,7 @@ export async function POST(request: Request, context: RouteContext) {
 
       totalBytes += content.length;
       attachments.push({
-        filename,
+        filename: mailPdfFilename(filename),
         content,
         contentType: "application/pdf",
       });
