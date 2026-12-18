@@ -5,8 +5,21 @@ export const PATEN_MAIL_TEMP_PREFIX = "paten-mail-temp";
 export const MAX_PATEN_MAIL_PDF_BYTES = 25 * 1024 * 1024;
 export const MAX_PATEN_MAIL_PDFS_TOTAL_BYTES = 60 * 1024 * 1024;
 
+/** Supabase-Speicherpfade dürfen kein ß und keine Umlaute enthalten. */
 function sanitizeFilename(filename: string): string {
-  return filename.trim().replace(/[^\w.\-äöüÄÖÜß]/g, "_") || "anhang.pdf";
+  const ascii = filename
+    .trim()
+    .replace(/ß/g, "ss")
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/Ä/g, "Ae")
+    .replace(/Ö/g, "Oe")
+    .replace(/Ü/g, "Ue")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const safe = ascii.replace(/[^A-Za-z0-9._-]/g, "_").replace(/_+/g, "_");
+  return safe || "anhang.pdf";
 }
 
 export function isPatenMailStoragePathForPate(storagePath: string, pateId: string): boolean {
