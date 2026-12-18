@@ -14,6 +14,38 @@ export function isPatenMailStoragePathForPate(storagePath: string, pateId: strin
   return storagePath.startsWith(prefix) && !storagePath.includes("..");
 }
 
+export async function uploadPatenMailPdfBuffer(
+  pateId: string,
+  filename: string,
+  buffer: Buffer
+): Promise<{ storagePath: string } | { error: string }> {
+  if (buffer.length === 0) {
+    return { error: "PDF-Anhang ist leer." };
+  }
+  if (buffer.length > MAX_PATEN_MAIL_PDF_BYTES) {
+    return {
+      error: `PDF ist zu groß (max. ${Math.round(MAX_PATEN_MAIL_PDF_BYTES / 1024 / 1024)} MB pro Datei).`,
+    };
+  }
+  if (buffer.subarray(0, 4).toString("utf8") !== "%PDF") {
+    return { error: "Die Datei ist keine gültige PDF." };
+  }
+
+  const safeName = sanitizeFilename(filename);
+  const storagePath = `${PATEN_MAIL_TEMP_PREFIX}/${pateId}/${randomUUID()}-${safeName}`;
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase.storage.from(UPLOADS_BUCKET).upload(storagePath, buffer, {
+    contentType: "application/pdf",
+    upsert: false,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { storagePath };
+}
+
 export async function createPatenMailPdfUploadSlot(
   pateId: string,
   filename: string

@@ -14,43 +14,30 @@ export async function uploadPatenMailPdf(
   pateId: string,
   file: PatenMailPdfBlob
 ): Promise<PatenMailStorageAttachment> {
-  const prepRes = await fetch(
+  const form = new FormData();
+  form.append("filename", file.filename);
+  form.append("file", file.blob, file.filename);
+
+  const res = await fetch(
     `/api/admin/paten/${encodeURIComponent(pateId)}/mail-attachments`,
     {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        filename: file.filename,
-        sizeBytes: file.blob.size,
-      }),
+      body: form,
     }
   );
 
-  const prep = (await prepRes.json()) as {
+  const json = (await res.json().catch(() => ({}))) as {
     error?: string;
     storagePath?: string;
-    signedUrl?: string;
   };
 
-  if (!prepRes.ok || !prep.storagePath || !prep.signedUrl) {
-    throw new Error(prep.error ?? "PDF-Upload konnte nicht vorbereitet werden.");
-  }
-
-  const uploadRes = await fetch(prep.signedUrl, {
-    method: "PUT",
-    body: file.blob,
-    headers: {
-      "Content-Type": "application/pdf",
-    },
-  });
-
-  if (!uploadRes.ok) {
-    throw new Error("PDF konnte nicht hochgeladen werden.");
+  if (!res.ok || !json.storagePath) {
+    throw new Error(json.error ?? "PDF konnte nicht hochgeladen werden.");
   }
 
   return {
-    storagePath: prep.storagePath,
+    storagePath: json.storagePath,
     filename: file.filename,
   };
 }

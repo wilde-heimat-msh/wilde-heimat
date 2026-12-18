@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   createPatenMailPdfUploadSlot,
   MAX_PATEN_MAIL_PDF_BYTES,
+  uploadPatenMailPdfBuffer,
 } from "@/lib/patenMailStorage";
 import { isSupabaseConfigured } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/requireAdmin";
@@ -24,6 +25,31 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const { id: pateId } = await context.params;
+  const contentType = request.headers.get("content-type") ?? "";
+
+  if (contentType.includes("multipart/form-data")) {
+    try {
+      const form = await request.formData();
+      const file = form.get("file");
+      const filename = String(form.get("filename") ?? "").trim();
+      if (!(file instanceof File) || !filename) {
+        return NextResponse.json({ error: "PDF-Datei fehlt." }, { status: 400 });
+      }
+
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const uploaded = await uploadPatenMailPdfBuffer(pateId, filename, buffer);
+      if ("error" in uploaded) {
+        return NextResponse.json({ error: uploaded.error }, { status: 400 });
+      }
+
+      return NextResponse.json({
+        storagePath: uploaded.storagePath,
+        filename,
+      });
+    } catch (error) {
+      return apiErrorResponse(error, "PDF konnte nicht hochgeladen werden.");
+    }
+  }
 
   let body: { filename?: string; sizeBytes?: number };
   try {
