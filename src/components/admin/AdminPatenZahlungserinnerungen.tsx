@@ -145,7 +145,7 @@ export function AdminPatenZahlungserinnerungen() {
           <h2 className="font-medium text-forest">Automatische Zahlungserinnerungen</h2>
           <p className="text-sm text-muted mt-1">
             Am individuellen Zahlungsziel-Tag jedes Paten (Standard: 5.) werden Erinnerungen
-            automatisch versendet (täglicher Cron). Eine Kopie jeder Paten-Mail geht per BCC an{" "}
+            automatisch versendet (täglicher Cron). Eine Kopie jeder Paten-Mail geht an{" "}
             <strong className="font-medium text-forest">
               {overview?.bccCopyTo ?? "kontakt@wilde-heimat-msh.de"}
             </strong>

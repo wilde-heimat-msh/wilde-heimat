@@ -360,7 +360,7 @@ export async function sendPatenMail({
   text: string;
   html: string;
   attachments?: FormAttachment[];
-  /** Kopie an kontakt@ Postfach (BCC) */
+  /** Sichtbare Kopie an das kontakt@-Postfach, damit sie im Posteingang liegt. */
   bccCopy?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!isFormMailConfigured()) {
@@ -377,13 +377,32 @@ export async function sendPatenMail({
     text,
     html,
     replyTo: siteConfig.email,
-    bcc: bccCopy ? getFormMailTo() : undefined,
+    attachments,
+  };
+
+  const result = isSmtpConfigured()
+    ? await sendViaSmtp(payload)
+    : await sendViaResend(payload);
+
+  if (!result.ok || !bccCopy) return result;
+
+  const copyTo = getFormMailTo();
+  if (copyTo.toLowerCase() === to.trim().toLowerCase()) return result;
+
+  const copyPayload = {
+    to: copyTo,
+    subject: `Kopie an ${to.trim()}: ${subject}`,
+    text: `Kopie der E-Mail an ${to.trim()}.\n\n${text}`,
+    html: `<p style="margin:0 0 16px;">Kopie der E-Mail an <strong>${escapeHtml(to.trim())}</strong>.</p>${html}`,
+    replyTo: siteConfig.email,
     attachments,
   };
 
   if (isSmtpConfigured()) {
-    return sendViaSmtp(payload);
+    await sendViaSmtp(copyPayload);
+  } else {
+    await sendViaResend(copyPayload);
   }
 
-  return sendViaResend(payload);
+  return result;
 }

@@ -88,7 +88,7 @@ Monatliche Paten-Erinnerungen werden **am 5. jedes Monats** automatisch versende
 
 ### Kopie im Postfach
 
-Jede Paten-E-Mail wird per **BCC** an `FORM_MAIL_TO` (Standard: `kontakt@wilde-heimat-msh.de`) geschickt. Die Kopie landet im **Posteingang**, nicht im Ordner „Gesendet“.
+Jede Paten-E-Mail wird zusätzlich als eigene Mail an `FORM_MAIL_TO` (Standard: `kontakt@wilde-heimat-msh.de`) geschickt. Der Betreff beginnt mit `Kopie an …`. Die Kopie landet im **Posteingang**. Der Ordner „Gesendet“ bleibt leer, weil Checkdomain dort nur Mails ablegt, die im Webmail geschrieben wurden.
 
 ### Versandstatus
 
