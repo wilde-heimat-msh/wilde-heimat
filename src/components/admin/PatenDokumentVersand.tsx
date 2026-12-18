@@ -99,7 +99,9 @@ export function PatenDokumentVersand({
     return attachments.reduce((sum, file) => sum + file.blob.size, 0);
   }
 
-  async function parseSendMailResponse(res: Response): Promise<{ error?: string; sentTo?: string }> {
+  async function parseSendMailResponse(
+    res: Response
+  ): Promise<{ error?: string; sentTo?: string; savedToSent?: boolean }> {
     const raw = await res.text();
     if (!raw.trim()) {
       if (res.status === 413) {
@@ -111,7 +113,7 @@ export function PatenDokumentVersand({
       return { error: `Serverfehler (${res.status}). Bitte erneut versuchen.` };
     }
     try {
-      return JSON.parse(raw) as { error?: string; sentTo?: string };
+      return JSON.parse(raw) as { error?: string; sentTo?: string; savedToSent?: boolean };
     } catch {
       return {
         error:
@@ -238,10 +240,11 @@ export function PatenDokumentVersand({
         return;
       }
 
+      const sentNote = json.savedToSent ? " Die Mail liegt im Ordner Gesendet." : "";
       const successMessage =
         attachments.length > 0
-          ? `E-Mail mit ${attachments.length} Anhang/Anhängen wurde erfolgreich an ${json.sentTo ?? to} gesendet.`
-          : `E-Mail wurde erfolgreich an ${json.sentTo ?? to} gesendet.`;
+          ? `E-Mail mit ${attachments.length} Anhang/Anhängen wurde erfolgreich an ${json.sentTo ?? to} gesendet.${sentNote}`
+          : `E-Mail wurde erfolgreich an ${json.sentTo ?? to} gesendet.${sentNote}`;
       showFeedback({ type: "success", message: successMessage });
       onSent?.(successMessage);
     } catch (error) {

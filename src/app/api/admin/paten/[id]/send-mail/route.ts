@@ -14,6 +14,8 @@ import { requireAdmin } from "@/lib/requireAdmin";
 import { apiErrorResponse } from "@/lib/apiError";
 import { asciiDateiname } from "@/lib/urkundeScale";
 
+export const maxDuration = 60;
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 const MAX_ATTACHMENTS = 6;
@@ -219,6 +221,7 @@ export async function POST(request: Request, context: RouteContext) {
       ok: true,
       sentTo: to,
       attachmentCount: attachments.length,
+      savedToSent: result.savedToSent === true,
     });
   } catch (error) {
     return apiErrorResponse(error, "E-Mail konnte nicht gesendet werden.");

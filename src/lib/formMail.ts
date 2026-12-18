@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { Resend } from "resend";
 import { siteConfig } from "@/data/site";
+import { saveMailToSentFolder } from "@/lib/saveSentMail";
 import { getSiteUrl } from "@/lib/siteUrl";
 
 export type FormAttachment = {
@@ -362,7 +363,7 @@ export async function sendPatenMail({
   attachments?: FormAttachment[];
   /** Sichtbare Kopie an das kontakt@-Postfach, damit sie im Posteingang liegt. */
   bccCopy?: boolean;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true; savedToSent?: boolean } | { ok: false; error: string }> {
   if (!isFormMailConfigured()) {
     return {
       ok: false,
@@ -384,10 +385,19 @@ export async function sendPatenMail({
     ? await sendViaSmtp(payload)
     : await sendViaResend(payload);
 
-  if (!result.ok || !bccCopy) return result;
+  if (!result.ok) return result;
+
+  const savedToSent = isSmtpConfigured()
+    ? await saveMailToSentFolder({
+        from: getFormMailFrom(),
+        ...payload,
+      })
+    : false;
+
+  if (!bccCopy) return { ok: true, savedToSent };
 
   const copyTo = getFormMailTo();
-  if (copyTo.toLowerCase() === to.trim().toLowerCase()) return result;
+  if (copyTo.toLowerCase() === to.trim().toLowerCase()) return { ok: true, savedToSent };
 
   const copyPayload = {
     to: copyTo,
@@ -404,5 +414,5 @@ export async function sendPatenMail({
     await sendViaResend(copyPayload);
   }
 
-  return result;
+  return { ok: true, savedToSent };
 }

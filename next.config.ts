@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["puppeteer", "puppeteer-core", "@sparticuz/chromium"],
+  serverExternalPackages: ["puppeteer", "puppeteer-core", "@sparticuz/chromium", "imapflow"],
   outputFileTracingIncludes: {
     "/api/admin/urkunden/pdf": [
       "./node_modules/@sparticuz/chromium/**",
