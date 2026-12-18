@@ -5,21 +5,9 @@ export const PATEN_MAIL_TEMP_PREFIX = "paten-mail-temp";
 export const MAX_PATEN_MAIL_PDF_BYTES = 25 * 1024 * 1024;
 export const MAX_PATEN_MAIL_PDFS_TOTAL_BYTES = 60 * 1024 * 1024;
 
-/** Supabase-Speicherpfade dürfen kein ß und keine Umlaute enthalten. */
-function sanitizeFilename(filename: string): string {
-  const ascii = filename
-    .trim()
-    .replace(/ß/g, "ss")
-    .replace(/ä/g, "ae")
-    .replace(/ö/g, "oe")
-    .replace(/ü/g, "ue")
-    .replace(/Ä/g, "Ae")
-    .replace(/Ö/g, "Oe")
-    .replace(/Ü/g, "Ue")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  const safe = ascii.replace(/[^A-Za-z0-9._-]/g, "_").replace(/_+/g, "_");
-  return safe || "anhang.pdf";
+/** Nur Zeichen, die Supabase Storage als Key akzeptiert. Namen gehören nicht in den Pfad. */
+function storageObjectName(): string {
+  return `${randomUUID()}.pdf`;
 }
 
 export function isPatenMailStoragePathForPate(storagePath: string, pateId: string): boolean {
@@ -29,7 +17,7 @@ export function isPatenMailStoragePathForPate(storagePath: string, pateId: strin
 
 export async function uploadPatenMailPdfBuffer(
   pateId: string,
-  filename: string,
+  _filename: string,
   buffer: Buffer
 ): Promise<{ storagePath: string } | { error: string }> {
   if (buffer.length === 0) {
@@ -44,8 +32,7 @@ export async function uploadPatenMailPdfBuffer(
     return { error: "Die Datei ist keine gültige PDF." };
   }
 
-  const safeName = sanitizeFilename(filename);
-  const storagePath = `${PATEN_MAIL_TEMP_PREFIX}/${pateId}/${randomUUID()}-${safeName}`;
+  const storagePath = `${PATEN_MAIL_TEMP_PREFIX}/${pateId}/${storageObjectName()}`;
   const supabase = getSupabaseAdmin();
   const { error } = await supabase.storage.from(UPLOADS_BUCKET).upload(storagePath, buffer, {
     contentType: "application/pdf",
@@ -61,13 +48,12 @@ export async function uploadPatenMailPdfBuffer(
 
 export async function createPatenMailPdfUploadSlot(
   pateId: string,
-  filename: string
+  _filename: string
 ): Promise<
   | { storagePath: string; signedUrl: string; token: string }
   | { error: string }
 > {
-  const safeName = sanitizeFilename(filename);
-  const storagePath = `${PATEN_MAIL_TEMP_PREFIX}/${pateId}/${randomUUID()}-${safeName}`;
+  const storagePath = `${PATEN_MAIL_TEMP_PREFIX}/${pateId}/${storageObjectName()}`;
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.storage
     .from(UPLOADS_BUCKET)
