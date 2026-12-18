@@ -21,6 +21,30 @@ export type PatenMailAttachment = PatenMailPdfBlob;
 
 /** Entspricht dem Server-Limit für E-Mail-Anhänge gesamt. */
 const MAX_MAIL_ATTACHMENTS_BYTES = 60 * 1024 * 1024;
+/** Wie früher: kleine PDFs gehen direkt mit der Mail, ohne Zwischenspeicher. */
+const INLINE_FILE_BYTES = 3 * 1024 * 1024;
+const INLINE_TOTAL_BYTES = 3.2 * 1024 * 1024;
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== "string") {
+        reject(new Error("PDF konnte nicht gelesen werden."));
+        return;
+      }
+      const base64 = result.split(",")[1];
+      if (!base64) {
+        reject(new Error("PDF konnte nicht gelesen werden."));
+        return;
+      }
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error("PDF konnte nicht gelesen werden."));
+    reader.readAsDataURL(blob);
+  });
+}
 
 type SendFeedback = {
   type: "success" | "error" | "info";
@@ -166,12 +190,10 @@ export function PatenDokumentVersand({
         return;
       }
 
-      showFeedback({ type: "info", message: "PDFs werden hochgeladen …" });
-
-      const attachmentStoragePaths =
-        attachments.length > 0 ? await uploadPatenMailPdfs(pateId, attachments) : [];
-
-      showFeedback({ type: "info", message: "E-Mail wird versendet …" });
+      const sendInline =
+        attachments.length > 0 &&
+        totalBytes <= INLINE_TOTAL_BYTES &&
+        attachments.every((file) => file.blob.size <= INLINE_FILE_BYTES);
 
       const mailPayload: {
         to: string;
@@ -185,8 +207,20 @@ export function PatenDokumentVersand({
         text: body.trim(),
       };
 
-      if (attachmentStoragePaths.length > 0) {
-        mailPayload.attachmentStoragePaths = attachmentStoragePaths;
+      if (sendInline) {
+        showFeedback({ type: "info", message: "E-Mail wird versendet …" });
+        mailPayload.attachments = await Promise.all(
+          attachments.map(async (file) => ({
+            filename: file.filename,
+            contentBase64: await blobToBase64(file.blob),
+          }))
+        );
+      } else if (attachments.length > 0) {
+        showFeedback({ type: "info", message: "PDFs werden hochgeladen …" });
+        mailPayload.attachmentStoragePaths = await uploadPatenMailPdfs(pateId, attachments);
+        showFeedback({ type: "info", message: "E-Mail wird versendet …" });
+      } else {
+        showFeedback({ type: "info", message: "E-Mail wird versendet …" });
       }
 
       const res = await fetch(`/api/admin/paten/${encodeURIComponent(pateId)}/send-mail`, {
