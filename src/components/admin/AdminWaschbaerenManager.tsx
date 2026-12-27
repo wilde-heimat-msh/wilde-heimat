@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminLogoutButton, AdminNav } from "@/components/admin/AdminLogin";
 import { Checkbox, FormField } from "@/components/forms/FormFields";
+import { uploadAdminImage } from "@/lib/adminImageUpload";
 import { slugifyWaschbaerName } from "@/lib/waschbaerSlug";
 import { normalizeWaschbaerGalerie } from "@/data/photos";
 import type { WaschbaerGalleryItem, WaschbaerWithGallery } from "@/types/waschbaer";
@@ -73,22 +74,6 @@ function prepareGalleryForSave(items: GalleryDraft[]): GalleryDraft[] {
     ...foto,
     featured: index === 0,
   }));
-}
-
-async function readImageSize(file: File): Promise<{ width: number; height: number }> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const img = new window.Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve({ width: img.naturalWidth, height: img.naturalHeight });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve({ width: 768, height: 1024 });
-    };
-    img.src = url;
-  });
 }
 
 export function AdminWaschbaerenManager() {
@@ -236,31 +221,18 @@ export function AdminWaschbaerenManager() {
     setError(null);
 
     try {
-      const dimensions = await readImageSize(file);
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("folder", "waschbaeren");
-      formData.append("subfolder", form.slug.trim());
-
-      const res = await fetch("/api/admin/uploads", {
-        method: "POST",
-        credentials: "same-origin",
-        body: formData,
+      const uploaded = await uploadAdminImage(file, {
+        folder: "waschbaeren",
+        subfolder: form.slug.trim(),
       });
-      const data = (await res.json()) as { url?: string; error?: string };
-
-      if (!res.ok || !data.url) {
-        setError(data.error ?? "Upload fehlgeschlagen.");
-        return;
-      }
 
       const nextGallery = [
         ...gallery,
         {
-          src: data.url!,
+          src: uploaded.url,
           alt: `${form.name || form.slug} – Foto`,
-          width: dimensions.width,
-          height: dimensions.height,
+          width: uploaded.width,
+          height: uploaded.height,
           caption: "",
           featured: gallery.length === 0,
           objectPosition: "center center",
@@ -277,6 +249,8 @@ export function AdminWaschbaerenManager() {
       }
 
       setStatus("Foto hochgeladen.");
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Upload fehlgeschlagen.");
     } finally {
       setUploading(false);
       event.target.value = "";
@@ -589,7 +563,7 @@ export function AdminWaschbaerenManager() {
               {uploading || savingGallery ? "Wird gespeichert …" : "Foto hochladen"}
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
                 className="sr-only"
                 disabled={uploading || savingGallery}
                 onChange={handleUpload}

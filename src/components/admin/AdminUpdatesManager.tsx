@@ -7,6 +7,7 @@ import { FormField } from "@/components/forms/FormFields";
 import type { PatenschaftStufeId } from "@/data/patenschaften";
 import { patenschaftsStufen } from "@/data/site";
 import { useWaschbaeren } from "@/hooks/useWaschbaeren";
+import { uploadAdminImage } from "@/lib/adminImageUpload";
 import { formatAbsoluteDateDe } from "@/lib/relativeTime";
 import type { PatenschaftPate, PatenschaftUpdate } from "@/types/patenschaftPortal";
 
@@ -78,23 +79,11 @@ export function AdminUpdatesManager() {
     setError(null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const res = await fetch("/api/admin/uploads", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-
-      if (!res.ok || !data.url) {
-        setError(data.error ?? "Upload fehlgeschlagen.");
-        return;
-      }
-
-      setForm((f) => ({ ...f, imageUrls: [...f.imageUrls, data.url!] }));
+      const uploaded = await uploadAdminImage(file, { folder: "paten-updates" });
+      setForm((f) => ({ ...f, imageUrls: [...f.imageUrls, uploaded.url] }));
       setStatus("Bild hochgeladen.");
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Upload fehlgeschlagen.");
     } finally {
       setUploading(false);
       event.target.value = "";
@@ -272,11 +261,14 @@ export function AdminUpdatesManager() {
             <label className="block text-sm font-medium mb-2">Bilder</label>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
               onChange={handleUpload}
               disabled={uploading}
               className="block w-full text-sm text-muted file:mr-3 file:min-h-10 file:px-4 file:py-2 file:rounded-xl file:border-0 file:bg-muted-light file:text-foreground"
             />
+            <p className="mt-2 text-xs text-muted">
+              Handyfotos werden vor dem Hochladen automatisch verkleinert.
+            </p>
             {form.imageUrls.length > 0 ? (
               <ul className="mt-3 grid grid-cols-2 gap-2">
                 {form.imageUrls.map((url) => (

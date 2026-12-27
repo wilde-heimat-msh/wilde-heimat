@@ -50,6 +50,37 @@ export async function uploadImage(
   return { publicUrl: data.publicUrl };
 }
 
+export async function createSignedImageUploadSlot(
+  folder: "paten-updates" | "waschbaeren",
+  contentType: string,
+  sizeBytes: number,
+  subfolder?: string
+): Promise<{ storagePath: string; signedUrl: string; publicUrl: string } | { error: string }> {
+  if (!ALLOWED_TYPES.has(contentType)) {
+    return { error: "Nur JPG, PNG, WebP oder GIF erlaubt." };
+  }
+  if (sizeBytes > MAX_BYTES) {
+    return { error: "Datei ist zu groß (max. 8 MB)." };
+  }
+
+  const ext = contentType.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg";
+  const prefix = subfolder ? `${folder}/${subfolder}` : folder;
+  const storagePath = `${prefix}/${randomUUID()}.${ext}`;
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.storage.from(UPLOADS_BUCKET).createSignedUploadUrl(storagePath);
+
+  if (error || !data?.signedUrl) {
+    return { error: error?.message ?? "Upload-Slot konnte nicht erstellt werden." };
+  }
+
+  const { data: publicData } = supabase.storage.from(UPLOADS_BUCKET).getPublicUrl(storagePath);
+  return {
+    storagePath,
+    signedUrl: data.signedUrl,
+    publicUrl: publicData.publicUrl,
+  };
+}
+
 export async function uploadBuffer(
   storagePath: string,
   buffer: Buffer,
